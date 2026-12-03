@@ -1,0 +1,5 @@
+_*.js
+src/*.backup-*.js
+index.backup-*.html
+
+# keep backups out of the public repo

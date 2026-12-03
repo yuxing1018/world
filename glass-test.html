@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>玻璃材质测试</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b9c9d6; }
+  canvas { display: block; }
+  #label {
+    position: fixed; left: 24px; top: 20px; font: 12px/1.9 "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #1c2830; letter-spacing: .08em;
+  }
+  #label b { font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="label">
+  <b>玻璃材质测试</b><br />
+  1 薄玻璃 t=0.4 · IOR 1.5 · rough 0.02<br />
+  2 厚玻璃 t=3.0 · IOR 1.52 · rough 0.03<br />
+  3 磨砂玻璃 t=1.5 · IOR 1.5 · rough 0.18<br />
+  4 参考：电介质反射（无透射）
+</div>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from './vendor/three.module.js';
+import { RGBELoader } from './vendor/addons/loaders/RGBELoader.js';
+import { EffectComposer } from './vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/addons/postprocessing/RenderPass.js';
+import { OutputPass } from './vendor/addons/postprocessing/OutputPass.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 1.1, 6.4);
+camera.lookAt(0, 1.0, 0);
+
+new RGBELoader().load('/assets/hdr/sky_1k.hdr', (tex) => {
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = tex;
+  const pm = new THREE.PMREMGenerator(renderer);
+  pm.compileEquirectangularShader();
+  scene.environment = pm.fromEquirectangular(tex).texture;
+  pm.dispose();
+});
+
+scene.add(new THREE.HemisphereLight(0xdfeeff, 0x6a7a6a, 0.4));
+
+function panel(x, mat, label) {
+  const g = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.9, 0.02), mat);
+  g.position.set(x, 1.05, 0);
+  scene.add(g);
+
+  // 玻璃后面的彩色体块，用来观察折射/透射
+  const behind = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.9, 0.62),
+    new THREE.MeshStandardMaterial({ color: label === 1 ? 0xd4574a : label === 2 ? 0x4a9d6a : 0x4a6fd4, roughness: 0.6 })
+  );
+  behind.position.set(x + 0.12, 0.78, -1.15);
+  scene.add(behind);
+
+  // 白色小球，观察高光与色散
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 32, 24),
+    new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.35 })
+  );
+  ball.position.set(x - 0.42, 1.62, -0.55);
+  scene.add(ball);
+}
+
+const thin = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, metalness: 0, roughness: 0.02,
+  transmission: 1, thickness: 0.4, ior: 1.5,
+  envMapIntensity: 1.5, specularIntensity: 1,
+  attenuationColor: new THREE.Color(0xdfeef2), attenuationDistance: 60,
+});
+const thick = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, metalness: 0, roughness: 0.03,
+  transmission: 1, thickness: 3.0, ior: 1.52,
+  envMapIntensity: 1.5, specularIntensity: 1,
+  attenuationColor: new THREE.Color(0xcfe6ee), attenuationDistance: 18,
+});
+const frosted = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, metalness: 0, roughness: 0.18,
+  transmission: 1, thickness: 1.5, ior: 1.5,
+  envMapIntensity: 1.4,
+});
+const dielectric = new THREE.MeshPhysicalMaterial({
+  color: 0xe8f2f6, metalness: 0, roughness: 0.03,
+  envMapIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.03,
+});
+
+panel(-2.4, thin, 1);
+panel(-0.8, thick, 2);
+panel(0.8, frosted, 3);
+panel(2.4, dielectric, 4);
+
+// 背景板：让透射和吸收可见
+const backdrop = new THREE.Mesh(
+  new THREE.PlaneGeometry(14, 7),
+  new THREE.MeshStandardMaterial({ color: 0x2a3d4d, roughness: 0.9 })
+);
+backdrop.position.set(0, 2.2, -4.2);
+scene.add(backdrop);
+
+const rim = new THREE.DirectionalLight(0xffffff, 2.2);
+rim.position.set(-4, 6, 5);
+scene.add(rim);
+
+// 地面
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(20, 20),
+  new THREE.MeshStandardMaterial({ color: 0xd8d5cc, roughness: 0.9 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new OutputPass());
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => composer.render());
+</script>
+</body>
+</html>

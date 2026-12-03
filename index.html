@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>白城 · 场景草案</title>
+<style>
+  :root {
+    --ink: #6c675b;
+    --ink-soft: rgba(108, 103, 91, .52);
+    --ink-faint: rgba(108, 103, 91, .28);
+    --line: rgba(108, 103, 91, .18);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #fcfcfa;
+  }
+  canvas {
+    display: block; width: 100%; height: 100%;
+    touch-action: none; cursor: grab;
+  }
+  canvas.dragging { cursor: grabbing; }
+
+  #ui {
+    position: fixed; inset: 0; pointer-events: none;
+    font-family: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink); -webkit-font-smoothing: antialiased;
+    font-weight: 300;
+  }
+
+  header {
+    position: absolute; left: 40px; top: 36px;
+    letter-spacing: .34em;
+  }
+  .brand {
+    font-size: 13px; display: flex; align-items: baseline; gap: 14px;
+  }
+  .brand span { font-size: 9px; letter-spacing: .44em; color: var(--ink-faint); }
+  .sub { margin-top: 10px; font-size: 10px; letter-spacing: .26em; color: var(--ink-soft); }
+
+  nav {
+    position: absolute; right: 40px; top: 34px;
+    display: flex; flex-direction: column; align-items: flex-end;
+    gap: 9px; pointer-events: auto;
+  }
+  nav button {
+    appearance: none; background: none; border: 0; padding: 2px 0 4px;
+    font: inherit; font-size: 10.5px; letter-spacing: .2em; color: var(--ink-faint);
+    cursor: pointer; position: relative; transition: color .4s ease;
+    outline: none;
+  }
+  nav button:focus-visible { color: var(--ink); }
+  nav button b {
+    font-weight: 400; font-size: 9px; margin-right: 7px;
+    color: var(--ink-faint); transition: color .4s ease;
+  }
+  nav button::after {
+    content: ""; position: absolute; left: 0; right: 100%; bottom: 0; height: 1px;
+    background: var(--ink); transition: right .45s cubic-bezier(.2,.7,.2,1);
+  }
+  nav button:hover { color: var(--ink); }
+  nav button.on { color: var(--ink); }
+  nav button.on b { color: var(--ink); }
+  nav button.on::after { right: 0; }
+
+  .hint {
+    position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%);
+    font-size: 10.5px; letter-spacing: .3em; color: var(--ink-soft);
+    white-space: nowrap; transition: opacity .5s ease;
+  }
+  kbd {
+    font: inherit; font-size: 9.5px; letter-spacing: .1em;
+    border: 1px solid var(--line); border-radius: 2px;
+    padding: 2px 6px; margin: 0 3px; color: var(--ink);
+  }
+
+  .enter {
+    position: absolute; left: 50%; top: 56%; transform: translate(-50%, 0);
+    font-size: 11px; letter-spacing: .42em; color: var(--ink);
+    opacity: 0; transition: opacity .7s ease;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .enter::before, .enter::after {
+    content: ""; width: 26px; height: 1px; background: var(--line);
+  }
+  .enter.show { opacity: .82; }
+
+  #fade {
+    position: fixed; inset: 0; background: #fffdf8;
+    opacity: 1; pointer-events: none; transition: none;
+  }
+
+  nav.styles {
+    position: absolute; right: 40px; top: 34px;
+    display: flex; flex-direction: column; align-items: flex-end;
+    gap: 9px; pointer-events: auto;
+  }
+  nav.styles button {
+    appearance: none; background: none; border: 0; padding: 2px 0 4px;
+    font: inherit; font-size: 10.5px; letter-spacing: .22em; color: var(--ink-faint);
+    cursor: pointer; position: relative; transition: color .4s ease; outline: none;
+  }
+  nav.styles button::after {
+    content: ""; position: absolute; left: 0; right: 100%; bottom: 0; height: 1px;
+    background: currentColor; transition: right .45s cubic-bezier(.2,.7,.2,1);
+  }
+  nav.styles button.on { color: var(--ink); }
+  nav.styles button.on::after { right: 0; }
+
+  body.dark {
+    --ink: #cfe6f5;
+    --ink-soft: rgba(207, 230, 245, .55);
+    --ink-faint: rgba(207, 230, 245, .3);
+    --line: rgba(207, 230, 245, .2);
+  }
+
+  #glitch { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease; z-index: 3; }
+  body.glitch #glitch { opacity: 1; }
+  #glitch::before {
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.05) 0 1px, transparent 1px 4px);
+  }
+  #glitch::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(90deg,
+        rgba(0,196,255,.13) 0 1.1%, transparent 1.1% 7.5%,
+        rgba(255,0,128,.11) 7.5% 8.6%, transparent 8.6% 73%,
+        rgba(255,214,0,.12) 73% 74.1%, transparent 74.1% 100%);
+  }
+
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 46%, rgba(255,255,255,0) 42%, rgba(148,148,142,0.08) 76%, rgba(120,120,114,0.16) 100%),
+      linear-gradient(to bottom, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 22%);
+  }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="ui">
+    <header>
+      <div class="brand">白域 <span>WHITE CITY</span></div>
+      <div class="sub">ANOMALOUS FUTURE CITY</div>
+    </header>
+
+    <nav class="styles">
+      <button data-s="classic">原版</button>
+      <button data-s="soft" class="on">柔光</button>
+      <button data-s="dreamcore">梦核</button>
+      <button data-s="dark">深空</button>
+      <button data-s="glitch">故障</button>
+    </nav>
+
+    <div class="hint" id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>Space</kbd>/<kbd>Shift</kbd> 升降 · 拖动环视 · 飞入中央开口</div>
+    <div class="enter" id="enter">按 <kbd>E</kbd> 进入</div>
+  </div>
+
+  <div id="glitch"></div>
+  <div id="vignette"></div>
+  <div id="fade"></div>
+
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
